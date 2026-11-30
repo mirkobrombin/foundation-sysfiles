@@ -90,3 +90,10 @@ test "settings are read, changed and quoted" {
     expect(Unquoted("\"a") == "\"a" && Unquoted("x") == "x")
     expect(ReadSettings("/nonexistent/file").Len() == 0)
 }
+
+test "users and groups are found by name or taken as numbers" {
+    expect(UserID("root") == 0 && GroupID("root") == 0)
+    expect(UserID("1234") == 1234 && GroupID("77") == 77)
+    expect(UserID("no-such-user-anywhere") == -1)
+    expect(GroupID("no-such-group-anywhere") == -1)
+}

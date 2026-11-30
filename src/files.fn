@@ -4,6 +4,7 @@ import linux
 import std.bytes
 import std.format
 import std.fs
+import std.parse
 import std.text
 import texts
 
@@ -142,4 +143,44 @@ fn Children(directory String) texts.List {
         }
     }
     names.Sorted()
+}
+
+// Looks a name up in a file such as `/etc/passwd` or `/etc/group` and
+// returns the number in its third field; -1 when the name is not there.
+fn idIn(path String, name String) i64 {
+    const content = fs.ReadTextSync(path, 16777216) else {
+        return -1
+    }
+    const lines = texts.Split(content, 10)
+    var index = 0
+    while index < lines.Len() {
+        const fields = texts.Split(lines.At(index), 58)
+        index += 1
+        if fields.Len() < 3 || fields.At(0) != name continue
+        const number = parse.I64(fields.At(2)) else {
+            return -1
+        }
+        return number
+    }
+    - 1
+}
+
+// Returns the number of a user from its name, or the number itself when
+// the name is one; -1 for a user nobody knows.
+fn UserID(name String) i64 {
+    const number = parse.I64(name)
+    match number {
+        Ok(id): id
+        Err(error): idIn("/etc/passwd", name)
+    }
+}
+
+// Returns the number of a group from its name, or the number itself
+// when the name is one; -1 for a group nobody knows.
+fn GroupID(name String) i64 {
+    const number = parse.I64(name)
+    match number {
+        Ok(id): id
+        Err(error): idIn("/etc/group", name)
+    }
 }

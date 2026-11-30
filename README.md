@@ -7,6 +7,7 @@ The small files a system service reads and writes, for Foundation programs.
   quotes off a value and put them on.
 - `WriteAtomic` replaces a file so that a reader sees the old content or the new, never half of
   it. `Remove` deletes one and does not mind when it is already gone.
+- `UserID` and `GroupID` find a user or a group by name.
 - `FirstLine`, `Exists`, `Parent`, `Base`, `MakeDirectories` and `Children` cover the rest.
 
 ## Use
