@@ -145,6 +145,17 @@ fn Children(directory String) texts.List {
     names.Sorted()
 }
 
+// Lists the directories inside a directory, sorted, in one pass over
+// it; nothing when it cannot be read. Symbolic links are not followed.
+fn Directories(directory String) texts.List {
+    const names = linux.Subdirectories(directory) else {
+        return texts.NewList()
+    }
+    const size = text.ByteLen(names)
+    if size == 0 return texts.NewList()
+    texts.Split(texts.Slice(names, 0, size - 1), 0).Sorted()
+}
+
 // Lists the entries of a directory whose name starts with a prefix,
 // sorted.
 fn ChildrenWith(directory String, prefix String) texts.List {

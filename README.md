@@ -9,8 +9,8 @@ The small files a system service reads and writes, for Foundation programs.
   it. `Remove` deletes one and does not mind when it is already gone.
 - `UserID` and `GroupID` find a user or a group by name.
 - `Trimmed` reads a file the kernel serves and `Put` sets one in a single write.
-- `FirstLine`, `Exists`, `Parent`, `Base`, `MakeDirectories`, `Children` and `ChildrenWith` cover
-  the rest.
+- `FirstLine`, `Exists`, `Parent`, `Base`, `MakeDirectories`, `Children`, `ChildrenWith` and
+  `Directories` cover the rest.
 
 ## Use
 

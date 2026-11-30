@@ -26,6 +26,9 @@ test "paths are split and directories are made" {
     expect(MakeDirectories(dir + "/x/y/z") && Exists(dir + "/x/y/z"))
     expect(MakeDirectories(dir + "/x/y/z") && !Exists(dir + "/nope"))
     expect(texts.Join(Children(dir + "/x"), ",") == "y")
+    expect(texts.Join(Directories(dir + "/x"), ",") == "y")
+    expect(Directories(dir + "/x/y/z").Len() == 0)
+    expect(Directories(dir + "/nope").Len() == 0)
     expect(Children(dir + "/nope").Len() == 0)
     fs.RemoveTree(dir, 64, 8) else {
         panic("cannot remove the directory")
