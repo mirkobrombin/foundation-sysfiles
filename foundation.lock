@@ -1,7 +1,7 @@
 format foundation.lock/v1
-root sysfiles 0.1.3
+root sysfiles 0.1.4
 target linux
-package linux 0.1.17 sha256:ad12ff4f4973352b2c142dfcd0cadebee264b09adf166b956ad3fdb91cf50a5c registry foundation
-package texts 0.1.2 sha256:0a6bb89eceb8f0f68af666a9caba70266777d3f7d764fb7c852836b0d3be95af registry foundation
+package linux 0.1.26 sha256:59cd8b020476dec01dd14f578c31f1d322ef7c8beed44c00c4396bd927efe855 registry foundation
+package texts 0.1.7 sha256:15c031f02a612b619067f5eaa1895027a317a507a2b3116d464bacf05b9b6c49 registry foundation
 edge sysfiles linux
 edge sysfiles texts

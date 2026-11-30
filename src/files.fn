@@ -237,3 +237,15 @@ fn GroupID(name String) i64 {
         Err(error): idIn("/etc/group", name)
     }
 }
+
+// Returns the name the program was started with, the first word of its
+// command line as Go's `os.Args[0]` holds it, or nothing when the kernel
+// does not tell.
+fn ProgramName() String {
+    const content = fs.ReadTextSync("/proc/self/cmdline", 4194304) else {
+        return ""
+    }
+    const words = texts.Split(content, 0)
+    if words.Len() == 0 return ""
+    text.Copy(words.At(0))
+}

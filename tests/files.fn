@@ -134,3 +134,8 @@ test "a kernel file is read trimmed and set in one write" {
         fail("the scratch directory stays")
     }
 }
+
+test "the name the program was started with is read" {
+    const name = ProgramName()
+    expect(name != "" && !text.Contains(name, " "))
+}
