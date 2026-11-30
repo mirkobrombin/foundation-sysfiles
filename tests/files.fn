@@ -1,0 +1,92 @@
+package sysfiles
+
+import linux
+import std.env
+import std.fs
+import std.text
+import texts
+
+fn scratch() String {
+    const configured = env.Get("TMPDIR") else {
+        return "/tmp"
+    }
+    match configured {
+        None: "/tmp"
+        Some(path): text.Copy(path)
+    }
+}
+
+test "paths are split and directories are made" {
+    expect(Parent("/a/b/c") == "/a/b" && Parent("/a") == "/")
+    expect(Parent("name") == "/" && Base("/a/b/c") == "c")
+    expect(Base("name") == "name" && Base("/a/") == "")
+    const dir = fs.CreateTempDirectory(scratch(), "sysfiles-") else {
+        panic("no scratch directory")
+    }
+    expect(MakeDirectories(dir + "/x/y/z") && Exists(dir + "/x/y/z"))
+    expect(MakeDirectories(dir + "/x/y/z") && !Exists(dir + "/nope"))
+    expect(texts.Join(Children(dir + "/x"), ",") == "y")
+    expect(Children(dir + "/nope").Len() == 0)
+    fs.RemoveTree(dir, 64, 8) else {
+        panic("cannot remove the directory")
+    }
+}
+
+test "a file is written whole, read by its first line and removed" {
+    const dir = fs.CreateTempDirectory(scratch(), "sysfiles-") else {
+        panic("no scratch directory")
+    }
+    const path = dir + "/deep/er/name"
+    const first = WriteAtomic(path, "  first line \nsecond\n", 420)
+    match first {
+        Ok: {}
+        Err(reason): panic(reason)
+    }
+    expect(FirstLine(path) == "first line" && FirstLine(dir + "/no") == "")
+    const status = linux.Status(path) else {
+        panic("no status")
+    }
+    expect((status.Mode & 511) == 420)
+    const again = WriteAtomic(path, "", 384)
+    match again {
+        Ok: {}
+        Err(reason): panic(reason)
+    }
+    expect(FirstLine(path) == "")
+    expect(texts.Join(Children(dir + "/deep/er"), ",") == "name")
+    const removed = Remove(path)
+    match removed {
+        Ok: {}
+        Err(reason): panic(reason)
+    }
+    expect(!Exists(path))
+    const twice = Remove(path)
+    match twice {
+        Ok: {}
+        Err(reason): panic(reason)
+    }
+    fs.RemoveTree(dir, 64, 8) else {
+        panic("cannot remove the directory")
+    }
+}
+
+test "settings are read, changed and quoted" {
+    const content = "# comment\n  LANG = \"de_DE.UTF-8\"  \nA='x \\ y'\n" +
+        "broken line\nLANG=en\n\nB=\"q\\\"uote \\\\ \\$\"\nC=plain\nD=\"\n"
+    var settings = ParseSettings(content, false)
+    expect(settings.Len() == 5 && settings.Get("LANG") == "en")
+    expect(settings.Get("A") == "x \\ y" && settings.Get("B") == "q\"uote \\ $")
+    expect(settings.Get("C") == "plain" && settings.Get("D") == "\"")
+    expect(settings.Get("NOPE") == "" && !settings.Has("NOPE"))
+    expect(texts.Join(settings.SortedNames(), ",") == "A,B,C,D,LANG")
+    settings.Set("C", "changed")
+    settings.Unset("A")
+    expect(settings.Len() == 4 && settings.Get("C") == "changed")
+    expect(settings.NameAt(3) == "C" && !settings.Has("A"))
+    const plain = ParseSettings("B=\"q\\\\x\"\n", true)
+    expect(plain.Get("B") == "q\\\\x")
+    expect(ShellQuoted("a\"b\\c$d`e") == "\"a\\\"b\\\\c\\$d\\`e\"")
+    expect(ShellQuoted("") == "\"\"" && Unquoted("'a'") == "a")
+    expect(Unquoted("\"a") == "\"a" && Unquoted("x") == "x")
+    expect(ReadSettings("/nonexistent/file").Len() == 0)
+}

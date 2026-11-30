@@ -1,0 +1,145 @@
+package sysfiles
+
+import linux
+import std.bytes
+import std.format
+import std.fs
+import std.text
+import texts
+
+// Reports whether a path leads to something, through any links.
+fn Exists(path String) bool {
+    const status = linux.Status(path)
+    match status {
+        Ok(found): true
+        Err(error): false
+    }
+}
+
+// Returns the directory a path lies in.
+fn Parent(path String) String {
+    var end = text.ByteLen(path)
+    while end > 0 && texts.ByteAt(path, end - 1) != 47 {
+        end -= 1
+    }
+    if end <= 1 return "/"
+    texts.Slice(path, 0, end - 1)
+}
+
+// Returns the last component of a path.
+fn Base(path String) String {
+    const size = text.ByteLen(path)
+    var start = size
+    while start > 0 && texts.ByteAt(path, start - 1) != 47 {
+        start -= 1
+    }
+    texts.Slice(path, start, size)
+}
+
+// Creates a directory and the ones above it that are missing.
+fn MakeDirectories(path String) bool {
+    if path == "" || path == "/" || Exists(path) return true
+    if !MakeDirectories(Parent(path)) return false
+    const made = fs.CreateDirectory(path)
+    match made {
+        Ok: true
+        Err(error): Exists(path)
+    }
+}
+
+// Returns the first line of a file with the white space around it
+// dropped, or nothing when the file cannot be read.
+fn FirstLine(path String) String {
+    const content = fs.ReadTextSync(path, 4194304) else {
+        return ""
+    }
+    texts.Trim(texts.Cut(content, "\n").Before)
+}
+
+fn discardFile(path String) void {
+    // A scratch file that stays is only litter.
+    discard fs.RemoveFile(path)
+}
+
+fn writeAndFlush(path String, content String, mode u32) bool {
+    const descriptor = linux.OpenToReplace(path) else {
+        return false
+    }
+    var kept = true
+    if content != "" {
+        const put = linux.WriteSome(descriptor, bytes.FromText(content))
+        kept = match put {
+            Ok(count): count == text.ByteLen(content)
+            Err(error): false
+        }
+    }
+    const moded = linux.ChangeDescriptorMode(descriptor, mode)
+    kept = match moded {
+        Ok: kept
+        Err(error): false
+    }
+    linux.CloseDescriptor(descriptor)
+    const flushed = linux.SyncPath(path)
+    match flushed {
+        Ok: kept
+        Err(error): false
+    }
+}
+
+// Writes a file so that a reader sees either the old content or the new:
+// a file beside it, flushed to disk, then renamed over it. The
+// directories above it are created when missing.
+fn WriteAtomic(path String, content String, mode u32) Result<void, String> {
+    const directory = Parent(path)
+    if !MakeDirectories(directory) {
+        return .Err("mkdir " + directory + ": cannot create the directory")
+    }
+    const scratch = directory + "/." + Base(path) + "-" +
+        format.U32(linux.Process())
+    if !writeAndFlush(scratch, content, mode) {
+        discardFile(scratch)
+        return .Err("write " + scratch + ": cannot keep the file")
+    }
+    fs.Replace(scratch, path) else {
+        discardFile(scratch)
+        return .Err("rename " + scratch + ": cannot replace " + path)
+    }
+    .Ok
+}
+
+// Removes a file. A file that is not there is not an error.
+fn Remove(path String) Result<void, String> {
+    const status = linux.LinkStatus(path)
+    match status {
+        Err(error): .Ok
+        Ok(found): {
+            fs.RemoveFile(path) else {
+                return .Err("remove " + path + ": cannot remove the file")
+            }
+            .Ok
+        }
+    }
+}
+
+// Lists the entries of a directory, sorted, or nothing when it cannot be
+// read.
+fn Children(directory String) texts.List {
+    var names = texts.NewList()
+    const opened = fs.OpenDir(directory) else {
+        return names
+    }
+    var reader = opened
+    var more = true
+    while more {
+        const next = reader.Next() else {
+            return names.Sorted()
+        }
+        match next {
+            None: {
+                more = false
+            }
+            Some(name): names.Append(text.Copy(name))
+        }
+    }
+    names.Sorted()
+}

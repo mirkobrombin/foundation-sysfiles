@@ -1,0 +1,160 @@
+package sysfiles
+
+import std.fs
+import std.text
+import texts
+
+// The settings of a file of `NAME=value` lines, such as `os-release`,
+// `locale.conf` or `machine-info`, in the order they were read or set.
+struct Settings {
+    names texts.List
+    values texts.List
+
+    // Counts the settings.
+    fn Len(self) i32 {
+        self.names.Len()
+    }
+
+    // Returns the name of the setting at a position.
+    fn NameAt(self, position i32) String {
+        self.names.At(position)
+    }
+
+    // Returns the value of a setting, or nothing when it is not there.
+    // The last one set under a name wins.
+    fn Get(self, name String) String {
+        var found = ""
+        var index = self.names.FindFrom(name, 0)
+        while index >= 0 {
+            found = self.values.At(index)
+            index = self.names.FindFrom(name, index + 1)
+        }
+        found
+    }
+
+    // Reports whether a setting has this name.
+    fn Has(self, name String) bool {
+        self.names.Contains(name)
+    }
+
+    // Gives a setting a value, in place of any it had.
+    fn Set(&self, name String, value String) void {
+        self.Unset(name)
+        self.names.Append(text.Copy(name))
+        self.values.Append(text.Copy(value))
+    }
+
+    // Drops a setting.
+    fn Unset(&self, name String) void {
+        var index = self.names.Find(name)
+        while index >= 0 {
+            self.names = self.names.WithoutAt(index)
+            self.values = self.values.WithoutAt(index)
+            index = self.names.Find(name)
+        }
+    }
+
+    // Lists the names of the settings, sorted.
+    fn SortedNames(self) texts.List {
+        self.names.Sorted()
+    }
+}
+
+// Creates an empty set of settings.
+fn NoSettings() Settings {
+    Settings { names = texts.NewList() values = texts.NewList() }
+}
+
+// Drops the quotes around a value. Inside double quotes a backslash
+// keeps the character after it; inside single quotes nothing is special.
+fn Unquoted(value String) String {
+    const size = text.ByteLen(value)
+    if size < 2 return text.Copy(value)
+    const mark = texts.ByteAt(value, 0)
+    const quoted = (mark == 34 || mark == 39) &&
+        texts.ByteAt(value, size - 1) == mark
+    if !quoted return text.Copy(value)
+    const inner = texts.Slice(value, 1, size - 1)
+    if mark == 39 return inner
+    var out = ""
+    const length = text.ByteLen(inner)
+    var start u64 = 0
+    var index u64 = 0
+    while index < length {
+        if texts.ByteAt(inner, index) == 92 && index + 1 < length {
+            out += texts.Slice(inner, start, index)
+            start = index + 1
+            index += 1
+        }
+        index += 1
+    }
+    out + texts.Slice(inner, start, length)
+}
+
+// Puts a value between double quotes, with a backslash before what a
+// shell would read specially: quotes, backslashes, dollars and backticks.
+fn ShellQuoted(value String) String {
+    var out = "\""
+    const size = text.ByteLen(value)
+    var start u64 = 0
+    var index u64 = 0
+    while index < size {
+        const code = texts.ByteAt(value, index)
+        if code == 34 || code == 92 || code == 36 || code == 96 {
+            out += texts.Slice(value, start, index) + "\\"
+            start = index
+        }
+        index += 1
+    }
+    out + texts.Slice(value, start, size) + "\""
+}
+
+// Reads the settings of a text: one `NAME=value` a line, with blank
+// lines and lines that start with `#` passed over. `plain` keeps a
+// backslash inside double quotes as it is.
+fn ParseSettings(content String, plain bool) Settings {
+    var out = NoSettings()
+    const lines = texts.Lines(content)
+    var index = 0
+    while index < lines.Len() {
+        const line = texts.Trim(lines.At(index))
+        index += 1
+        if line == "" || text.StartsWith(line, "#") continue
+        const halves = texts.Cut(line, "=")
+        if !halves.Found continue
+        const raw = texts.Trim(halves.After)
+        var value = Unquoted(raw)
+        if plain {
+            value = plainUnquoted(raw)
+        }
+        out.Set(texts.Trim(halves.Before), value)
+    }
+    out
+}
+
+fn plainUnquoted(value String) String {
+    const size = text.ByteLen(value)
+    if size < 2 return text.Copy(value)
+    const mark = texts.ByteAt(value, 0)
+    const quoted = (mark == 34 || mark == 39) &&
+        texts.ByteAt(value, size - 1) == mark
+    if quoted return texts.Slice(value, 1, size - 1)
+    text.Copy(value)
+}
+
+// Reads the settings of a file; a file that cannot be read has none.
+fn ReadSettings(path String) Settings {
+    const content = fs.ReadTextSync(path, 4194304) else {
+        return NoSettings()
+    }
+    ParseSettings(content, false)
+}
+
+// Reads the settings of a file whose double-quoted values keep their
+// backslashes.
+fn ReadPlainSettings(path String) Settings {
+    const content = fs.ReadTextSync(path, 4194304) else {
+        return NoSettings()
+    }
+    ParseSettings(content, true)
+}
