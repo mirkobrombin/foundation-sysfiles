@@ -145,6 +145,48 @@ fn Children(directory String) texts.List {
     names.Sorted()
 }
 
+// Lists the entries of a directory whose name starts with a prefix,
+// sorted.
+fn ChildrenWith(directory String, prefix String) texts.List {
+    const all = Children(directory)
+    var names = texts.NewList()
+    var index = 0
+    while index < all.Len() {
+        const name = all.At(index)
+        index += 1
+        if text.StartsWith(name, prefix) {
+            names.Append(text.Copy(name))
+        }
+    }
+    names
+}
+
+// Returns what a small file holds with the white space around it
+// dropped, or nothing when the file cannot be read. It suits the files
+// the kernel serves under `/sys` and `/proc`.
+fn Trimmed(path String) String {
+    const content = fs.ReadTextSync(path, 4194304) else {
+        return ""
+    }
+    texts.Trim(content)
+}
+
+// Puts a value into a file in one write, emptying the file first and
+// creating it when it is missing. That is how a setting of the kernel
+// under `/sys` or `/proc` is changed; for a file other programs read
+// while it changes, use `WriteAtomic`.
+fn Put(path String, value String) Result<void, String> {
+    const descriptor = linux.OpenToReplace(path) else error {
+        return .Err("open " + path + ": " + linux.Describe(error))
+    }
+    const written = linux.WriteSome(descriptor, bytes.FromText(value))
+    linux.CloseDescriptor(descriptor)
+    match written {
+        Ok(count): .Ok
+        Err(error): .Err("write " + path + ": " + linux.Describe(error))
+    }
+}
+
 // Looks a name up in a file such as `/etc/passwd` or `/etc/group` and
 // returns the number in its third field; -1 when the name is not there.
 fn idIn(path String, name String) i64 {

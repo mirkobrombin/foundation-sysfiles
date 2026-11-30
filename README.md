@@ -8,7 +8,9 @@ The small files a system service reads and writes, for Foundation programs.
 - `WriteAtomic` replaces a file so that a reader sees the old content or the new, never half of
   it. `Remove` deletes one and does not mind when it is already gone.
 - `UserID` and `GroupID` find a user or a group by name.
-- `FirstLine`, `Exists`, `Parent`, `Base`, `MakeDirectories` and `Children` cover the rest.
+- `Trimmed` reads a file the kernel serves and `Put` sets one in a single write.
+- `FirstLine`, `Exists`, `Parent`, `Base`, `MakeDirectories`, `Children` and `ChildrenWith` cover
+  the rest.
 
 ## Use
 

@@ -97,3 +97,35 @@ test "users and groups are found by name or taken as numbers" {
     expect(UserID("no-such-user-anywhere") == -1)
     expect(GroupID("no-such-group-anywhere") == -1)
 }
+
+test "a kernel file is read trimmed and set in one write" {
+    const dir = fs.CreateTempDirectory(scratch(), "sysfiles-") else {
+        panic("no scratch directory")
+    }
+    const path = dir + "/governor"
+    expect(Trimmed(path) == "")
+    const first = Put(path, "balance_performance\n")
+    match first {
+        Ok: {}
+        Err(reason): fail(reason)
+    }
+    expect(Trimmed(path) == "balance_performance")
+    const second = Put(path, "power")
+    match second {
+        Ok: {}
+        Err(reason): fail(reason)
+    }
+    expect(Trimmed(path) == "power")
+    const refused = Put(dir + "/none/governor", "x")
+    match refused {
+        Ok: fail("a missing directory took a value")
+        Err(reason): expect(text.StartsWith(reason, "open " + dir))
+    }
+    discard Put(dir + "/policy1", "")
+    discard Put(dir + "/policy0", "")
+    expect(texts.Join(ChildrenWith(dir, "policy"), ",") == "policy0,policy1")
+    expect(ChildrenWith(dir, "nothing").Len() == 0)
+    fs.RemoveTree(dir, 64, 8) else {
+        fail("the scratch directory stays")
+    }
+}
