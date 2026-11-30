@@ -121,7 +121,9 @@ test "a kernel file is read trimmed and set in one write" {
         Ok: fail("a missing directory took a value")
         Err(reason): expect(text.StartsWith(reason, "open " + dir))
     }
+    // The listing that follows tells whether the two files were made.
     discard Put(dir + "/policy1", "")
+    // The same listing covers this one.
     discard Put(dir + "/policy0", "")
     expect(texts.Join(ChildrenWith(dir, "policy"), ",") == "policy0,policy1")
     expect(ChildrenWith(dir, "nothing").Len() == 0)
